@@ -35,6 +35,26 @@ class UnsafeUrlError(IngestError):
     """Raised when a URL targets a non-public/internal network address (SSRF guard)."""
 
 
+_NAT64_WELL_KNOWN_PREFIX = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _is_ipv4_embedded_ipv6(ip: ipaddress.IPv6Address) -> bool:
+    """True for IPv6 addresses that encode an IPv4 address (NAT64, IPv4-mapped,
+    6to4, Teredo). `is_global` does not decode `64:ff9b::/96` (RFC 6052 NAT64),
+    so e.g. `64:ff9b::5db8:d822` reports is_global=True even though, behind a
+    NAT64 gateway, it can route to an arbitrary embedded IPv4 target — including
+    a private/loopback one the operator never typed. None of these transition
+    mechanisms are needed for ordinary HTTP(S) ingestion, so treat all of them
+    as unsafe outright rather than trying to validate the embedded address.
+    """
+    return (
+        ip.ipv4_mapped is not None
+        or ip.sixtofour is not None
+        or ip.teredo is not None
+        or ip in _NAT64_WELL_KNOWN_PREFIX
+    )
+
+
 def _is_public_address(address: str) -> bool:
     """Allowlist a resolved address as safe to connect to.
 
@@ -44,9 +64,12 @@ def _is_public_address(address: str) -> bool:
     nor are IETF protocol assignments, TEST-NET ranges, or benchmarking space.
     `is_global` is itself an allowlist (true only for addresses that are
     actually publicly routable), so use that instead and additionally exclude
-    multicast, which `is_global` alone does not rule out.
+    multicast (which `is_global` alone does not rule out) and IPv4-embedded
+    IPv6 addresses (which `is_global` does not always decode — see above).
     """
     ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address) and _is_ipv4_embedded_ipv6(ip):
+        return False
     return ip.is_global and not ip.is_multicast
 
 
@@ -126,11 +149,17 @@ def fetch_html(url: str, *, timeout_seconds: float = _TIMEOUT_SECONDS) -> str:
         hostname, addrinfo = _validate_public_url(current_url)
         try:
             with _pinned_resolution(hostname, addrinfo):
+                # trust_env=False: with an env/system proxy in play, the actual
+                # TCP connection goes to the proxy (a different, unpinned DNS
+                # lookup), so our address validation and pinning above would be
+                # silently bypassed. MVP is single-user/local, so no proxy
+                # support is needed for ingestion.
                 response = httpx.get(
                     current_url,
                     timeout=timeout_seconds,
                     follow_redirects=False,
                     headers={"User-Agent": _USER_AGENT},
+                    trust_env=False,
                 )
                 if response.has_redirect_location:
                     current_url = urljoin(current_url, response.headers["location"])

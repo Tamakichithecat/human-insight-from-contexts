@@ -265,6 +265,68 @@ def test_validate_public_url_rejects_cgnat_shared_address_space(monkeypatch):
         url_source._validate_public_url("http://cgnat-host/")
 
 
+def test_validate_public_url_rejects_nat64_address_embedding_private_ipv4(monkeypatch):
+    monkeypatch.setattr(
+        url_source.socket,
+        "getaddrinfo",
+        lambda host, port, *a, **k: [(None, None, None, None, ("64:ff9b::a00:1", 0))],
+    )
+    with pytest.raises(UnsafeUrlError):
+        url_source._validate_public_url("http://nat64-host/")
+
+
+def test_validate_public_url_rejects_nat64_address_even_with_public_embedded_ipv4(monkeypatch):
+    # is_global reports True for 64:ff9b::/96 regardless of what it embeds, so
+    # NAT64 addresses must be rejected outright rather than only when the
+    # embedded IPv4 looks private.
+    monkeypatch.setattr(
+        url_source.socket,
+        "getaddrinfo",
+        lambda host, port, *a, **k: [(None, None, None, None, ("64:ff9b::5db8:d822", 0))],
+    )
+    with pytest.raises(UnsafeUrlError):
+        url_source._validate_public_url("http://nat64-public-embedded/")
+
+
+def test_validate_public_url_rejects_ipv4_mapped_ipv6(monkeypatch):
+    monkeypatch.setattr(
+        url_source.socket,
+        "getaddrinfo",
+        lambda host, port, *a, **k: [(None, None, None, None, ("::ffff:127.0.0.1", 0))],
+    )
+    with pytest.raises(UnsafeUrlError):
+        url_source._validate_public_url("http://ipv4-mapped-host/")
+
+
+def test_validate_public_url_allows_normal_public_ipv6(monkeypatch):
+    monkeypatch.setattr(
+        url_source.socket,
+        "getaddrinfo",
+        lambda host, port, *a, **k: [(None, None, None, None, ("2001:4860:4860::8888", 0))],
+    )
+    url_source._validate_public_url("https://example.test/article")  # must not raise
+
+
+def test_fetch_html_disables_environment_proxy_trust(monkeypatch):
+    monkeypatch.setattr(
+        url_source.socket, "getaddrinfo", lambda host, port, *a, **k: _public_addrinfo()
+    )
+    monkeypatch.setenv("HTTPS_PROXY", "http://attacker-controlled-proxy.test:8080")
+    monkeypatch.setenv("HTTP_PROXY", "http://attacker-controlled-proxy.test:8080")
+
+    captured_kwargs = {}
+
+    def fake_get(url, **kwargs):
+        captured_kwargs.update(kwargs)
+        return _fake_response(200, url, text="ok")
+
+    monkeypatch.setattr(url_source.httpx, "get", fake_get)
+
+    url_source.fetch_html("https://example.test/article")
+
+    assert captured_kwargs["trust_env"] is False
+
+
 def test_validate_public_url_allows_public_address(monkeypatch):
     monkeypatch.setattr(
         url_source.socket,
