@@ -223,6 +223,65 @@ def test_build_persona_resumes_after_partial_extraction_failure(tmp_path):
     assert result.persona.persona_version == 1
 
 
+def test_build_persona_treats_zero_evidence_source_as_processed_for_resume(tmp_path):
+    root = tmp_path / "data"
+    repo = DataRepository(root=root)
+    source = build_source_from_paste(
+        person_id="taro",
+        raw_text="このソースには理論タグに該当する記述がありません。",
+        source_type="blog",
+        author_perspective="first_person",
+        published_at=date(2026, 1, 1),
+    )
+    repo.write_source(source)
+
+    first_backend = MockBackend([ExtractionResult(items=[])])
+    result = build_persona("taro", repo=repo, backend=first_backend, model_id="mock-model")
+    assert result.persona.claims() == []
+    assert not first_backend.responses
+
+    # A fresh DataRepository (simulating a new process/invocation) with a
+    # backend that has *no* queued responses must not raise: the zero-evidence
+    # source should already be marked processed and skipped, not re-sent to
+    # the LLM (which is what a resume-after-failure re-run should do instead).
+    resumed_repo = DataRepository(root=root)
+    resumed_backend = MockBackend([])
+    result2 = build_persona(
+        "taro", repo=resumed_repo, backend=resumed_backend, model_id="mock-model"
+    )
+    assert resumed_backend.calls == []
+    assert result2.persona.persona_version == 2
+
+
+def test_build_persona_does_not_reextract_pre_existing_evidence_without_state_file(tmp_path):
+    # Simulates a persona directory built before the extraction-state marker
+    # existed: evidence.jsonl has an entry for the source but there is no
+    # extraction_state.json yet. Must not be treated as "unprocessed".
+    from hifc.extract.pipeline import extract_evidence
+
+    repo = _make_repo(tmp_path)
+    source1, source2 = _ingest_two_sources(repo)
+
+    seed_backend = MockBackend(
+        [_extraction_result_for(source1), _extraction_result_for(source2)]
+    )
+    evidence = [
+        *extract_evidence(source1, seed_backend),
+        *extract_evidence(source2, seed_backend),
+    ]
+    repo.write_evidence("taro", evidence)
+    assert not (repo.person_dir("taro") / "evidence" / "extraction_state.json").exists()
+
+    synthesis_responses = _synthesis_responses(source1.source_id, source2.source_id)
+    backend = MockBackend(synthesis_responses)  # no extraction responses queued
+
+    result = build_persona("taro", repo=repo, backend=backend, model_id="mock-model")
+
+    assert not backend.responses
+    assert all(call["prompt_version"] != "persona-extract-v1" for call in backend.calls)
+    assert result.persona.persona_version == 1
+
+
 def test_build_persona_raises_when_no_sources(tmp_path):
     repo = _make_repo(tmp_path)
     backend = MockBackend([])

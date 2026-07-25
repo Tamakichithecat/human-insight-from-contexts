@@ -1,0 +1,340 @@
+{
+  "person_id": "naval-ravikant",
+  "persona_version": 2,
+  "generated_at": "2026-07-25T02:44:18.043492Z",
+  "generator": {
+    "model_id": "sonnet",
+    "prompt_version": "persona-extract-v1+persona-synthesize-v1",
+    "pipeline_version": "0.1.0"
+  },
+  "source_manifest": [
+    {
+      "source_id": "src-178fc46da3e78665",
+      "content_hash": "178fc46da3e78665b40011b4967de5579b619797082a5c00e63161afd92a3a21"
+    },
+    {
+      "source_id": "src-699b9725ab28f901",
+      "content_hash": "699b9725ab28f901399448f8ff3c326fdb326d42b4c1f263964fe1a2b0d9c4eb"
+    },
+    {
+      "source_id": "src-99823848e336303d",
+      "content_hash": "99823848e336303d60305c127fd8437fd78754ea7b84d1ea6c527729d9211a6e"
+    },
+    {
+      "source_id": "src-9f827deef81c03b6",
+      "content_hash": "9f827deef81c03b69b19d53e7d37317fe47d96d8d6c4b0a747c8a57437344ebf"
+    }
+  ],
+  "core_values": [
+    {
+      "claim_id": "claim-core_values-001",
+      "statement": "ナヴァル・ラヴィカントは、社会的期待や他者の意見に従うのではなく、自分自身の思考・選択・時間の使い方を最優先する自律志向(自己主導性)を一貫して説いている。他人に訓練されうる知識ではなく代替不可能な「特有の知識」を追求すべきとし、労働の対価としての時間ではなくエクイティ(資産)の所有によって自由を得るべきだと主張している。",
+      "theory_tag": "schwartz:self_direction",
+      "confidence": {
+        "score": 0.6163174093206288,
+        "band": "medium",
+        "n_evidence": 8,
+        "n_sources": 3,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-178fc46da3e78665-ev001",
+        "src-178fc46da3e78665-ev002",
+        "src-99823848e336303d-ev003",
+        "src-99823848e336303d-ev007",
+        "src-699b9725ab28f901-ev001",
+        "src-699b9725ab28f901-ev002",
+        "src-699b9725ab28f901-ev003",
+        "src-699b9725ab28f901-ev010"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-core_values-002",
+      "statement": "起業家・投資家としての具体的実績(Epinions共同創業、The Hit Forge設立、Spearhead立ち上げ、Uber・Twitter等への早期投資、Forbes Self-Made 250選出など)は、社会的基準に沿った能力発揮と成功達成を重視する価値観を裏付けている。",
+      "theory_tag": "schwartz:achievement",
+      "confidence": {
+        "score": 0.3321761615279504,
+        "band": "low",
+        "n_evidence": 10,
+        "n_sources": 3,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-9f827deef81c03b6-ev001",
+        "src-9f827deef81c03b6-ev002",
+        "src-9f827deef81c03b6-ev004",
+        "src-9f827deef81c03b6-ev006",
+        "src-9f827deef81c03b6-ev010",
+        "src-9f827deef81c03b6-ev011",
+        "src-9f827deef81c03b6-ev012",
+        "src-699b9725ab28f901-ev009",
+        "src-699b9725ab28f901-ev011",
+        "src-99823848e336303d-ev004"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-core_values-003",
+      "statement": "ラヴィカントは、他者への支配や社会的地位の誇示としての「権力」を明確に価値として否定している。金銭やステータスそのものではなく「富(自由)」を追求すべきと述べ、また権力や金では真の愛は得られないとも語っており、権力志向とは矛盾する立場を一貫して示している。",
+      "theory_tag": "schwartz:power",
+      "confidence": {
+        "score": 0.0,
+        "band": "low",
+        "n_evidence": 2,
+        "n_sources": 2,
+        "single_source": false,
+        "contradiction_present": true
+      },
+      "evidence_refs": [
+        "src-99823848e336303d-ev001",
+        "src-699b9725ab28f901-ev006"
+      ],
+      "temporal_note": "権力・地位の追求を否定する文脈での発言であり、権力志向を支持する根拠ではない点に注意"
+    },
+    {
+      "claim_id": "claim-core_values-004",
+      "statement": "身近な他者を幸せにすること、受けた恩を巡らせることへの言及があり、また起業家支援のための情報発信(Venture Hacks)や資金提供の仕組み(Spearhead)を通じて他者の利益に資する行動も見られ、身近な他者の幸福を重視する側面がある。",
+      "theory_tag": "schwartz:benevolence",
+      "confidence": {
+        "score": 0.31693248744655117,
+        "band": "low",
+        "n_evidence": 4,
+        "n_sources": 2,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-699b9725ab28f901-ev007",
+        "src-699b9725ab28f901-ev008",
+        "src-9f827deef81c03b6-ev007",
+        "src-9f827deef81c03b6-ev009"
+      ],
+      "temporal_note": null
+    }
+  ],
+  "decision_making": [
+    {
+      "claim_id": "claim-decision_making-001",
+      "statement": "資産保有・株式所有・複利効果の重視を繰り返し説き、エンジェル投資(Uber, Twitter, Postmates等)や複数回の起業(Epinions、Hit Forgeファンド)を通じて機会獲得・成長志向のプロモーション焦点型の意思決定を一貫して示している。ただし『欲望は自分自身を不幸にする契約である』とも述べており、獲得志向を無条件に礼賛するのではなく、欲望に駆られること自体への警戒も併せ持つ点で単純な攻めの動機とは言い切れない側面がある。",
+      "theory_tag": "regulatory_focus:promotion",
+      "confidence": {
+        "score": 0.020747854446302436,
+        "band": "low",
+        "n_evidence": 8,
+        "n_sources": 3,
+        "single_source": false,
+        "contradiction_present": true
+      },
+      "evidence_refs": [
+        "src-99823848e336303d-ev002",
+        "src-99823848e336303d-ev003",
+        "src-99823848e336303d-ev004",
+        "src-99823848e336303d-ev006",
+        "src-9f827deef81c03b6-ev001",
+        "src-9f827deef81c03b6-ev004",
+        "src-9f827deef81c03b6-ev006",
+        "src-178fc46da3e78665-ev003"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-decision_making-002",
+      "statement": "年齢が上がるほど残された時間の割引率(価値)が上昇すると述べており、失うことへの感応度が高まる損失回避的な思考が見て取れる。また、Epinions合併時に自身の株式が無価値にされたとしてBenchmark CapitalやAugust Capital等を提訴した行動は、資産の喪失を強く回避しようとする損失回避バイアスに基づく意思決定として解釈できる。",
+      "theory_tag": "bias:loss_aversion",
+      "confidence": {
+        "score": 0.18008716945914738,
+        "band": "low",
+        "n_evidence": 2,
+        "n_sources": 2,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-699b9725ab28f901-ev012",
+        "src-9f827deef81c03b6-ev005"
+      ],
+      "temporal_note": "提訴は2005年1月の出来事"
+    }
+  ],
+  "behavioral_patterns": [
+    {
+      "claim_id": "claim-behavioral_patterns-001",
+      "statement": "精神は身体と同様に鍛えられるという信念のもと、幸福は実践し学習することで習得できる状態だと捉え、長期的な複利的成長(富・人間関係・知識)を重視するなど、高い計画性と自己統制(誠実性)を示す。",
+      "theory_tag": "bigfive:conscientiousness",
+      "confidence": {
+        "score": 0.3792222274436792,
+        "band": "medium",
+        "n_evidence": 6,
+        "n_sources": 3,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-178fc46da3e78665-ev002",
+        "src-178fc46da3e78665-ev005",
+        "src-99823848e336303d-ev005",
+        "src-99823848e336303d-ev006",
+        "src-699b9725ab28f901-ev009",
+        "src-699b9725ab28f901-ev010"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-behavioral_patterns-002",
+      "statement": "他者から模倣されにくい「専門知識(specific knowledge)」の獲得を重視し、Venture Hacks執筆、暗号資産ヘッジファンド設立、音声SNSアプリ開発など時期の異なる多様な新規領域に継続的に挑戦しており、新しい経験・アイデアへの開放性が高い。",
+      "theory_tag": "bigfive:openness",
+      "confidence": {
+        "score": 0.023165597066010263,
+        "band": "low",
+        "n_evidence": 4,
+        "n_sources": 2,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-99823848e336303d-ev007",
+        "src-9f827deef81c03b6-ev007",
+        "src-9f827deef81c03b6-ev008",
+        "src-9f827deef81c03b6-ev011"
+      ],
+      "temporal_note": "2007年〜2023年にわたる複数時期の事業活動に基づく"
+    },
+    {
+      "claim_id": "claim-behavioral_patterns-003",
+      "statement": "「心配しすぎない」「リラックスすべき」「恐れより愛を」といった発言を繰り返しており、低い神経症傾向(情緒安定性の高さ)を志向する価値観を持つと推察される。ただしこれらは他者への助言であり、本人自身の情緒状態を直接示す根拠ではない点に留意が必要。",
+      "theory_tag": "bigfive:neuroticism",
+      "confidence": {
+        "score": 0.0,
+        "band": "low",
+        "n_evidence": 2,
+        "n_sources": 1,
+        "single_source": true,
+        "contradiction_present": true
+      },
+      "evidence_refs": [
+        "src-699b9725ab28f901-ev004",
+        "src-699b9725ab28f901-ev005"
+      ],
+      "temporal_note": null
+    }
+  ],
+  "needs_concerns": [
+    {
+      "claim_id": "claim-needs_concerns-001",
+      "statement": "他者の期待や社会的要求に従うことを明確に拒否し、自分の時間を守り、自ら選択することを強く重視している。幸福や富も自分でコントロールし築くものだと捉えており、自律性への欲求が非常に強い。",
+      "theory_tag": "scarf:autonomy",
+      "confidence": {
+        "score": 0.5357781596424662,
+        "band": "medium",
+        "n_evidence": 7,
+        "n_sources": 3,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-699b9725ab28f901-ev001",
+        "src-699b9725ab28f901-ev002",
+        "src-699b9725ab28f901-ev003",
+        "src-99823848e336303d-ev002",
+        "src-99823848e336303d-ev003",
+        "src-178fc46da3e78665-ev001",
+        "src-178fc46da3e78665-ev005"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-needs_concerns-002",
+      "statement": "「地位ではなく富を求めよ」と述べ、他者との比較による地位追求を言明上は否定しているが、実際にはEdmund Hillary FellowshipやForbes Self-Made 250のような社会的評価・地位を伴う実績を得ており、言明と実態の間に矛盾が見られる。",
+      "theory_tag": "scarf:status",
+      "confidence": {
+        "score": 0.0,
+        "band": "low",
+        "n_evidence": 3,
+        "n_sources": 2,
+        "single_source": false,
+        "contradiction_present": true
+      },
+      "evidence_refs": [
+        "src-99823848e336303d-ev001",
+        "src-9f827deef81c03b6-ev002",
+        "src-9f827deef81c03b6-ev012"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-needs_concerns-003",
+      "statement": "長期的な関係性を築ける業界や人々を選ぶことを重視し、ポッドキャストの共同ホストなど継続的なつながりを持つ活動にも従事しており、安全で持続的なつながりへの関心がうかがえる。",
+      "theory_tag": "scarf:relatedness",
+      "confidence": {
+        "score": 0.01800531982431408,
+        "band": "low",
+        "n_evidence": 2,
+        "n_sources": 2,
+        "single_source": false,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-99823848e336303d-ev005",
+        "src-9f827deef81c03b6-ev003"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-needs_concerns-004",
+      "statement": "取引の公正性に敏感であり、企業価値を過小に伝えられて合併を承認させられたと感じた際には、共同創業者や投資家を相手取り訴訟を起こすなど、不公正な扱いに対して行動を起こした。",
+      "theory_tag": "scarf:fairness",
+      "confidence": {
+        "score": 0.0017655196362199588,
+        "band": "low",
+        "n_evidence": 1,
+        "n_sources": 1,
+        "single_source": true,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-9f827deef81c03b6-ev005"
+      ],
+      "temporal_note": "2005年の出来事"
+    }
+  ],
+  "communication_style": [
+    {
+      "claim_id": "claim-communication_style-001",
+      "statement": "他者の幸福を助けることが自身の幸福にもつながるという考えを述べており、他者への配慮や協調性の高さがうかがえる。",
+      "theory_tag": "bigfive:agreeableness",
+      "confidence": {
+        "score": 0.11871176925588833,
+        "band": "low",
+        "n_evidence": 1,
+        "n_sources": 1,
+        "single_source": true,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-699b9725ab28f901-ev007"
+      ],
+      "temporal_note": null
+    },
+    {
+      "claim_id": "claim-communication_style-002",
+      "statement": "ポッドキャストを他者と共同でホストしており、対人的な交流や関係構築を伴う活動に積極的に関与している。",
+      "theory_tag": "bigfive:extraversion",
+      "confidence": {
+        "score": 0.0017655196362199588,
+        "band": "low",
+        "n_evidence": 1,
+        "n_sources": 1,
+        "single_source": true,
+        "contradiction_present": false
+      },
+      "evidence_refs": [
+        "src-9f827deef81c03b6-ev003"
+      ],
+      "temporal_note": null
+    }
+  ],
+  "information_gaps": []
+}

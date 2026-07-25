@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +19,7 @@ from hifc.storage import DataRepository
 
 _MAX_EVIDENCE_AGE_MONTHS = 24.0
 _MIN_SOURCES_FOR_SINGLE_SOURCE_WARNING = 2
+_EXTRACTION_STATE_FILENAME = "extraction_state.json"
 
 
 class PersonaBuildError(RuntimeError):
@@ -41,26 +43,37 @@ def build_persona(
 ) -> PersonaBuildResult:
     """Run the full ingest→extract→synthesize→score→validate pipeline (DESIGN.md §5).
 
-    Extraction is resumable: evidence is persisted after each source, so a source that
-    already has evidence on disk is skipped on the next invocation, and only sources
-    that failed on the previous run are retried (DESIGN.md §8.1 / §9 W2 completion condition).
+    Extraction is resumable: each source that is *successfully* processed (even if
+    it yields zero evidence — a source can legitimately have no theory-tagged
+    quotes) is recorded in a per-person extraction-state marker file, so a resumed
+    run only retries sources that failed on the previous attempt. Keying resume
+    purely off "does evidence.jsonl have an entry for this source_id" would
+    misidentify a successful-but-empty source as never having been attempted, and
+    re-run (and re-bill) the LLM call for it on every subsequent build
+    (DESIGN.md §8.1 / §9 W2 completion condition).
     """
     sources = repo.read_sources(person_id)
     if not sources:
         raise PersonaBuildError(f"No sources ingested for person_id={person_id!r}")
 
     evidence_by_source = _group_by_source(repo.read_evidence(person_id))
+    # Union with sources that already have evidence on disk: repos built before
+    # the extraction-state marker existed have no state file yet, and a source
+    # with recorded (non-empty) evidence is unambiguously already processed.
+    processed_source_ids = _load_processed_source_ids(repo, person_id) | set(evidence_by_source)
     failures: dict[str, str] = {}
 
     for source_id in sorted(sources):
-        if source_id in evidence_by_source:
+        if source_id in processed_source_ids:
             continue
         try:
             evidence_by_source[source_id] = extract_evidence(sources[source_id], backend)
         except (LLMBackendError, LLMOutputError) as exc:
             failures[source_id] = str(exc)
             continue
+        processed_source_ids.add(source_id)
         repo.write_evidence(person_id, _flatten(evidence_by_source))
+        _save_processed_source_ids(repo, person_id, processed_source_ids)
 
     if failures:
         details = "; ".join(f"{sid}: {msg}" for sid, msg in sorted(failures.items()))
@@ -113,6 +126,29 @@ def _group_by_source(evidence: dict[str, Evidence]) -> dict[str, list[Evidence]]
     for item in evidence.values():
         grouped.setdefault(item.source_id, []).append(item)
     return grouped
+
+
+def _extraction_state_path(repo: DataRepository, person_id: str) -> Path:
+    return repo.person_dir(person_id) / "evidence" / _EXTRACTION_STATE_FILENAME
+
+
+def _load_processed_source_ids(repo: DataRepository, person_id: str) -> set[str]:
+    path = _extraction_state_path(repo, person_id)
+    if not path.exists():
+        return set()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return set(data.get("processed_source_ids", []))
+
+
+def _save_processed_source_ids(
+    repo: DataRepository, person_id: str, processed_source_ids: set[str]
+) -> None:
+    path = _extraction_state_path(repo, person_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"processed_source_ids": sorted(processed_source_ids)}, indent=2),
+        encoding="utf-8",
+    )
 
 
 def _flatten(evidence_by_source: dict[str, list[Evidence]]) -> list[Evidence]:

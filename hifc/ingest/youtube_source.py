@@ -5,7 +5,7 @@ from datetime import date
 from urllib.parse import parse_qs, urlparse
 
 from youtube_transcript_api import YouTubeTranscriptApi
-from youtube_transcript_api._errors import CouldNotRetrieveTranscript
+from youtube_transcript_api._errors import YouTubeTranscriptApiException
 
 from hifc.ingest.build import build_source_document
 from hifc.ingest.errors import YoutubeTranscriptUnavailable
@@ -42,12 +42,13 @@ def extract_video_id(url_or_id: str) -> str:
 
 def fetch_transcript_entries(video_id: str, *, languages: list[str] | None = None) -> list[dict]:
     try:
-        return YouTubeTranscriptApi.get_transcript(video_id, languages=languages or ["ja", "en"])
-    except CouldNotRetrieveTranscript as exc:
+        fetched = YouTubeTranscriptApi().fetch(video_id, languages=languages or ["ja", "en"])
+    except YouTubeTranscriptApiException as exc:
         raise YoutubeTranscriptUnavailable(
             f"No transcript available for video {video_id}: {exc}. "
             "Fall back to `hifc ingest paste` with a manually copied transcript."
         ) from exc
+    return [{"text": s.text, "start": s.start, "duration": s.duration} for s in fetched]
 
 
 def transcript_entries_to_text(entries: list[dict]) -> str:
