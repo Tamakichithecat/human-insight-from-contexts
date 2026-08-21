@@ -57,6 +57,60 @@ def test_analyze_cli_writes_report(
     assert "wrote" in result.output
 
 
+def test_analyze_cli_refuses_to_overwrite_conflicting_source_metadata(
+    tmp_path, monkeypatch, sample_sources, sample_evidence, sample_persona
+):
+    """Regression test for Developer2's consultation item (commit 57acd2e):
+    `hifc analyze` must route meeting-note ingestion through
+    hifc.ingest.write_source_safely, the same guard the ingest CLI uses, so
+    re-ingesting identical content under different metadata is refused
+    instead of silently overwriting the earlier SourceDocument."""
+    _seed_persona(tmp_path, monkeypatch, sample_sources, sample_evidence, sample_persona)
+
+    meeting_text = "検討します。"
+    note_path = tmp_path / "note.txt"
+    note_path.write_text(meeting_text, encoding="utf-8")
+
+    backend = MockBackend(
+        [
+            SegmentationResult(segments=[SegmentItem(text=meeting_text, locator="paragraph:1")]),
+            InterpretedSegmentItem(
+                surface_meaning="社内で検討する。",
+                inferred_intent="裁量を確保したい可能性がある。",
+                supporting_claim_ids=["claim-1"],
+                directness="inferred",
+                misread_risk="先送りと誤読するリスク。",
+            ),
+            OverallSynthesisResult(overall_reading="自律性重視の姿勢が見える。"),
+        ]
+    )
+    monkeypatch.setattr(analyze_cli, "backend_from_env", lambda: backend)
+
+    # First ingestion: via file (origin=str(note_path), title="note").
+    first = runner.invoke(app, ["analyze", "person-1", "--input", str(note_path)])
+    assert first.exit_code == 0, first.output
+
+    sources_after_first = DataRepository().read_sources("person-1")
+    original_source = next(
+        s for s in sources_after_first.values() if s.raw_text == meeting_text
+    )
+    assert original_source.origin == str(note_path)
+
+    # Second ingestion: identical raw_text via stdin paste (origin="paste",
+    # title=None) -- same content_hash-derived source_id, conflicting metadata.
+    second = runner.invoke(app, ["analyze", "person-1", "--input", "-"], input=meeting_text)
+
+    assert second.exit_code == 1
+    assert "analyze failed" in second.output
+
+    sources_after_second = DataRepository().read_sources("person-1")
+    unchanged_source = next(
+        s for s in sources_after_second.values() if s.raw_text == meeting_text
+    )
+    assert unchanged_source.origin == str(note_path), "original source must not be overwritten"
+    assert unchanged_source == original_source
+
+
 def test_bench_run_judge_score_round_trip(
     tmp_path, monkeypatch, sample_sources, sample_evidence, sample_persona
 ):

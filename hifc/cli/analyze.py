@@ -12,6 +12,7 @@ from hifc.ingest import (
     build_source_from_file,
     build_source_from_paste,
     build_source_from_url,
+    write_source_safely,
 )
 from hifc.llm import backend_from_env
 from hifc.storage import DataRepository
@@ -65,10 +66,10 @@ def analyze(
     repo = _repo()
     try:
         meeting_source = _ingest_meeting_note(input_value, person)
+        write_source_safely(repo, meeting_source)
     except IngestError as exc:
         typer.echo(f"analyze failed: {exc}", err=True)
         raise typer.Exit(1) from exc
-    repo.write_source(meeting_source)
 
     backend = backend_from_env()
     model_id = getattr(backend, "model", None) or os.getenv("HIFC_LLM_BACKEND", "claude")
