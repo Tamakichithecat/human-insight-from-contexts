@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import socket
-from datetime import date
+from datetime import UTC, date, datetime
 
 import httpx
 import pytest
@@ -11,6 +11,7 @@ from hifc.ingest import (
     SourceMetadataConflictError,
     UnsafeUrlError,
     YoutubeTranscriptUnavailable,
+    build_source_document,
     build_source_from_file,
     build_source_from_html,
     build_source_from_paste,
@@ -488,6 +489,41 @@ def test_write_source_safely_allows_idempotent_reingest(tmp_path):
     write_source_safely(repo, source)  # identical content + metadata: no-op, must not raise
 
     assert repo.read_sources("taro")[source.source_id].title == "t1"
+
+
+def test_write_source_safely_preserves_retrieved_at_on_idempotent_reingest(tmp_path):
+    # Rewriting on every re-ingest would silently replace retrieved_at with
+    # "now" even though nothing changed, perturbing confidence age-decay
+    # (DESIGN.md §3) and benchmark cutoff-date checks (§7).
+    repo = DataRepository(root=tmp_path / "data")
+    text = "再取り込みでも retrieved_at が変わらないことのテスト。"
+    first = build_source_document(
+        person_id="taro",
+        raw_text=text,
+        source_type="blog",
+        origin="paste",
+        author_perspective="first_person",
+        retrieved_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    path = write_source_safely(repo, first)
+    original_bytes = path.read_bytes()
+    original_mtime_ns = path.stat().st_mtime_ns
+
+    later_reingest = build_source_document(
+        person_id="taro",
+        raw_text=text,
+        source_type="blog",
+        origin="paste",
+        author_perspective="first_person",
+        retrieved_at=datetime(2026, 6, 1, tzinfo=UTC),
+    )
+    returned_path = write_source_safely(repo, later_reingest)
+
+    assert returned_path == path
+    assert path.read_bytes() == original_bytes
+    assert path.stat().st_mtime_ns == original_mtime_ns
+    stored = repo.read_sources("taro")[first.source_id]
+    assert stored.retrieved_at == datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def test_write_source_safely_rejects_conflicting_metadata_for_identical_content(tmp_path):

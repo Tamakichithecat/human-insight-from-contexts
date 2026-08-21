@@ -34,16 +34,24 @@ class SourceMetadataConflictError(IngestError):
 
 def write_source_safely(repo: DataRepository, source: SourceDocument) -> Path:
     existing = repo.read_sources(source.person_id).get(source.source_id)
-    if existing is not None:
-        differing = {
-            field: (getattr(existing, field), getattr(source, field))
-            for field in _METADATA_FIELDS
-            if getattr(existing, field) != getattr(source, field)
-        }
-        if differing:
-            raise SourceMetadataConflictError(
-                f"Refusing to overwrite source {source.source_id!r} for "
-                f"person_id={source.person_id!r}: identical content was already "
-                f"ingested with different metadata: {differing}"
-            )
-    return repo.write_source(source)
+    if existing is None:
+        return repo.write_source(source)
+
+    differing = {
+        field: (getattr(existing, field), getattr(source, field))
+        for field in _METADATA_FIELDS
+        if getattr(existing, field) != getattr(source, field)
+    }
+    if differing:
+        raise SourceMetadataConflictError(
+            f"Refusing to overwrite source {source.source_id!r} for "
+            f"person_id={source.person_id!r}: identical content was already "
+            f"ingested with different metadata: {differing}"
+        )
+
+    # Identical content + identical metadata: a true no-op, not a rewrite.
+    # Rewriting would replace retrieved_at with "now" even though nothing
+    # actually changed, and retrieved_at feeds confidence age-decay (DESIGN.md
+    # §3) and benchmark cutoff-date checks (§7) - re-ingesting the same
+    # content must never perturb either.
+    return repo.person_dir(source.person_id) / "sources" / f"{source.source_id}.json"
