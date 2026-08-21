@@ -8,6 +8,7 @@ import pytest
 
 from hifc.ingest import (
     IngestError,
+    SourceMetadataConflictError,
     UnsafeUrlError,
     YoutubeTranscriptUnavailable,
     build_source_from_file,
@@ -20,9 +21,10 @@ from hifc.ingest import (
     source_id_from_text,
     split_into_chunks,
     url_source,
+    write_source_safely,
     youtube_source,
 )
-from hifc.storage import source_content_hash
+from hifc.storage import DataRepository, source_content_hash
 
 
 def test_source_id_from_text_is_deterministic_and_hash_derived():
@@ -471,3 +473,46 @@ def test_fetch_html_connects_to_validated_address_despite_dns_rebinding(monkeypa
     # The pin intercepts the connect-time lookup entirely: the (rebinding) real
     # resolver is only ever consulted once, at validation time.
     assert lookups["n"] == 1
+
+
+def test_write_source_safely_allows_idempotent_reingest(tmp_path):
+    repo = DataRepository(root=tmp_path / "data")
+    source = build_source_from_paste(
+        person_id="taro",
+        raw_text="同じ内容の再取り込み。",
+        source_type="blog",
+        author_perspective="first_person",
+        title="t1",
+    )
+    write_source_safely(repo, source)
+    write_source_safely(repo, source)  # identical content + metadata: no-op, must not raise
+
+    assert repo.read_sources("taro")[source.source_id].title == "t1"
+
+
+def test_write_source_safely_rejects_conflicting_metadata_for_identical_content(tmp_path):
+    repo = DataRepository(root=tmp_path / "data")
+    text = "同じ内容だがメタデータが異なる取り込み。"
+    original = build_source_from_paste(
+        person_id="taro",
+        raw_text=text,
+        source_type="blog",
+        author_perspective="first_person",
+        title="original title",
+    )
+    write_source_safely(repo, original)
+
+    conflicting = build_source_from_paste(
+        person_id="taro",
+        raw_text=text,
+        source_type="interview",
+        author_perspective="third_party",
+        title="different title",
+    )
+    with pytest.raises(SourceMetadataConflictError):
+        write_source_safely(repo, conflicting)
+
+    stored = repo.read_sources("taro")[original.source_id]
+    assert stored.title == "original title"
+    assert stored.source_type == "blog"
+    assert stored.author_perspective == "first_person"

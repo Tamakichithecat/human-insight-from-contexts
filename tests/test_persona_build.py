@@ -9,6 +9,7 @@ from hifc.llm import MockBackend
 from hifc.persona import PersonaBuildError, build_persona
 from hifc.prompts.persona.extract_prompt import ExtractedEvidenceItem, ExtractionResult
 from hifc.prompts.persona.synthesize_prompt import SynthesisResult, SynthesizedClaimItem
+from hifc.schemas.persona import Evidence
 from hifc.storage import DataRepository
 
 SOURCE1_TEXT = (
@@ -280,6 +281,92 @@ def test_build_persona_does_not_reextract_pre_existing_evidence_without_state_fi
     assert not backend.responses
     assert all(call["prompt_version"] != "persona-extract-v1" for call in backend.calls)
     assert result.persona.persona_version == 1
+
+
+def test_build_persona_excludes_meeting_note_sources(tmp_path):
+    # `hifc analyze` (Developer3, DESIGN.md §6.1) persists its meeting-note
+    # input via the same DataRepository.write_source / sources directory as
+    # persona-building sources, distinguished only by source_type=meeting_note.
+    # It must never be picked up as persona evidence.
+    repo = _make_repo(tmp_path)
+    source1, source2 = _ingest_two_sources(repo)
+    meeting_note = build_source_from_paste(
+        person_id="taro",
+        raw_text="会議メモ: 来週までに見積もりを送る約束をした。",
+        source_type="meeting_note",
+        author_perspective="third_party",
+    )
+    repo.write_source(meeting_note)
+
+    extraction_by_id = {
+        source1.source_id: _extraction_result_for(source1),
+        source2.source_id: _extraction_result_for(source2),
+    }
+    ordered_ids = sorted(extraction_by_id)
+    extraction_responses = [extraction_by_id[sid] for sid in ordered_ids]
+    synthesis_responses = _synthesis_responses(source1.source_id, source2.source_id)
+    backend = MockBackend([*extraction_responses, *synthesis_responses])
+
+    result = build_persona("taro", repo=repo, backend=backend, model_id="mock-model")
+
+    assert not backend.responses  # meeting_note source never triggered a 3rd extraction call
+    manifest_ids = {ref.source_id for ref in result.persona.source_manifest}
+    assert meeting_note.source_id not in manifest_ids
+    all_evidence = repo.read_evidence("taro")
+    assert meeting_note.source_id not in {ev.source_id for ev in all_evidence.values()}
+
+
+def test_build_persona_raises_when_only_meeting_note_sources(tmp_path):
+    repo = _make_repo(tmp_path)
+    meeting_note = build_source_from_paste(
+        person_id="taro",
+        raw_text="会議メモのみのケース。",
+        source_type="meeting_note",
+        author_perspective="third_party",
+    )
+    repo.write_source(meeting_note)
+    backend = MockBackend([])
+    with pytest.raises(PersonaBuildError, match="meeting_note"):
+        build_persona("taro", repo=repo, backend=backend, model_id="mock-model")
+
+
+def test_build_persona_ignores_preexisting_evidence_from_meeting_note_source(tmp_path):
+    # Defensive filter: even evidence already recorded against a meeting_note
+    # source (e.g. from before this boundary existed) must not feed claims.
+    repo = _make_repo(tmp_path)
+    source1, source2 = _ingest_two_sources(repo)
+    meeting_note = build_source_from_paste(
+        person_id="taro",
+        raw_text="会議メモ: 予算について懸念が示された。",
+        source_type="meeting_note",
+        author_perspective="third_party",
+    )
+    repo.write_source(meeting_note)
+
+    contaminated_evidence = Evidence(
+        evidence_id=f"{meeting_note.source_id}-ev001",
+        source_id=meeting_note.source_id,
+        quote="予算について懸念が示された。",
+        locator="paragraph:1",
+        directness="direct_statement",
+        stance="supports",
+        theory_tags=["scarf:certainty"],
+    )
+    repo.write_evidence("taro", [contaminated_evidence])
+
+    extraction_by_id = {
+        source1.source_id: _extraction_result_for(source1),
+        source2.source_id: _extraction_result_for(source2),
+    }
+    ordered_ids = sorted(extraction_by_id)
+    extraction_responses = [extraction_by_id[sid] for sid in ordered_ids]
+    synthesis_responses = _synthesis_responses(source1.source_id, source2.source_id)
+    backend = MockBackend([*extraction_responses, *synthesis_responses])
+
+    result = build_persona("taro", repo=repo, backend=backend, model_id="mock-model")
+
+    for claim in result.persona.claims():
+        assert contaminated_evidence.evidence_id not in claim.evidence_refs
 
 
 def test_build_persona_raises_when_no_sources(tmp_path):

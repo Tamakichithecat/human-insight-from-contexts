@@ -21,6 +21,13 @@ _MAX_EVIDENCE_AGE_MONTHS = 24.0
 _MIN_SOURCES_FOR_SINGLE_SOURCE_WARNING = 2
 _EXTRACTION_STATE_FILENAME = "extraction_state.json"
 
+# meeting_note sources are analysis input (DESIGN.md §6.1: Developer3's `hifc
+# analyze` reuses this module's §4 ingestion with source_type=meeting_note and
+# persists them via the same DataRepository.write_source as persona sources).
+# They must never be treated as persona-building evidence, or every `analyze`
+# run would silently contaminate the next `persona build`.
+_PERSONA_INELIGIBLE_SOURCE_TYPES = frozenset({"meeting_note"})
+
 
 class PersonaBuildError(RuntimeError):
     pass
@@ -52,11 +59,19 @@ def build_persona(
     re-run (and re-bill) the LLM call for it on every subsequent build
     (DESIGN.md §8.1 / §9 W2 completion condition).
     """
-    sources = repo.read_sources(person_id)
+    all_sources = repo.read_sources(person_id)
+    sources = _persona_eligible_sources(all_sources)
     if not sources:
+        if all_sources:
+            raise PersonaBuildError(
+                f"person_id={person_id!r} has {len(all_sources)} source(s) but none are "
+                f"eligible for persona building (excluded source_type: "
+                f"{sorted(_PERSONA_INELIGIBLE_SOURCE_TYPES)}); meeting_note sources are "
+                "`hifc analyze` input, not persona evidence."
+            )
         raise PersonaBuildError(f"No sources ingested for person_id={person_id!r}")
 
-    evidence_by_source = _group_by_source(repo.read_evidence(person_id))
+    evidence_by_source = _group_by_source(_persona_eligible_evidence(repo, person_id, sources))
     # Union with sources that already have evidence on disk: repos built before
     # the extraction-state marker existed have no state file yet, and a source
     # with recorded (non-empty) evidence is unambiguously already processed.
@@ -83,7 +98,7 @@ def build_persona(
             "re-run `hifc persona build` to retry only the failed sources."
         )
 
-    evidence_all = repo.read_evidence(person_id)
+    evidence_all = _persona_eligible_evidence(repo, person_id, sources)
     generated_at = datetime.now(UTC)
 
     claims_by_dimension = {
@@ -119,6 +134,29 @@ def build_persona(
     md_path.write_text(persona_to_markdown(persona, sources, evidence_all), encoding="utf-8")
 
     return PersonaBuildResult(persona=persona, json_path=json_path, md_path=md_path)
+
+
+def _persona_eligible_sources(
+    sources: dict[str, SourceDocument],
+) -> dict[str, SourceDocument]:
+    return {
+        source_id: source
+        for source_id, source in sources.items()
+        if source.source_type not in _PERSONA_INELIGIBLE_SOURCE_TYPES
+    }
+
+
+def _persona_eligible_evidence(
+    repo: DataRepository, person_id: str, eligible_sources: dict[str, SourceDocument]
+) -> dict[str, Evidence]:
+    # Defensive filter, not just a precaution against future ingestion: also
+    # excludes any evidence that a pre-fix build may have already extracted
+    # from a meeting_note source before this boundary existed.
+    return {
+        evidence_id: item
+        for evidence_id, item in repo.read_evidence(person_id).items()
+        if item.source_id in eligible_sources
+    }
 
 
 def _group_by_source(evidence: dict[str, Evidence]) -> dict[str, list[Evidence]]:

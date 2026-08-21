@@ -15,6 +15,7 @@ from hifc.ingest import (
     build_source_from_url,
     build_source_from_youtube,
     load_csv_sources,
+    write_source_safely,
 )
 from hifc.schemas.source import AuthorPerspective, SourceType
 from hifc.storage import DataRepository
@@ -54,10 +55,10 @@ def ingest_url(
             author_perspective=perspective,
             published_at=_parse_date(published),
         )
+        path = write_source_safely(_repo(), source)
     except IngestError as exc:
         typer.echo(f"ingest failed: {exc}", err=True)
         raise typer.Exit(1) from exc
-    path = _repo().write_source(source)
     typer.echo(f"wrote {path} (source_id={source.source_id})")
 
 
@@ -77,10 +78,10 @@ def ingest_file(
             author_perspective=perspective,
             published_at=_parse_date(published),
         )
+        written = write_source_safely(_repo(), source)
     except IngestError as exc:
         typer.echo(f"ingest failed: {exc}", err=True)
         raise typer.Exit(1) from exc
-    written = _repo().write_source(source)
     typer.echo(f"wrote {written} (source_id={source.source_id})")
 
 
@@ -99,6 +100,7 @@ def ingest_csv(
         typer.Option("--perspective", help="default author_perspective for rows that omit it"),
     ] = None,
 ) -> None:
+    repo = _repo()
     try:
         sources = load_csv_sources(
             path,
@@ -106,13 +108,12 @@ def ingest_csv(
             default_source_type=default_type,
             default_author_perspective=default_perspective,
         )
+        for source in sources:
+            written = write_source_safely(repo, source)
+            typer.echo(f"wrote {written} (source_id={source.source_id})")
     except IngestError as exc:
         typer.echo(f"ingest failed: {exc}", err=True)
         raise typer.Exit(1) from exc
-    repo = _repo()
-    for source in sources:
-        written = repo.write_source(source)
-        typer.echo(f"wrote {written} (source_id={source.source_id})")
     typer.echo(f"ingested {len(sources)} row(s) from {path}")
 
 
@@ -141,10 +142,10 @@ def ingest_paste(
             title=title,
             published_at=_parse_date(published),
         )
-    except ValueError as exc:
+        written = write_source_safely(_repo(), source)
+    except (ValueError, IngestError) as exc:
         typer.echo(f"ingest failed: {exc}", err=True)
         raise typer.Exit(1) from exc
-    written = _repo().write_source(source)
     typer.echo(f"wrote {written} (source_id={source.source_id})")
 
 
@@ -170,5 +171,9 @@ def ingest_youtube(
             err=True,
         )
         raise typer.Exit(1) from exc
-    written = _repo().write_source(source)
+    try:
+        written = write_source_safely(_repo(), source)
+    except IngestError as exc:
+        typer.echo(f"ingest failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
     typer.echo(f"wrote {written} (source_id={source.source_id})")
