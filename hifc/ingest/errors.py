@@ -5,6 +5,10 @@ class IngestError(RuntimeError):
     pass
 
 
+class FolderIngestError(IngestError):
+    pass
+
+
 class YoutubeTranscriptUnavailable(IngestError):
     """Raised when a YouTube transcript cannot be fetched.
 
