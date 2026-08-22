@@ -1,24 +1,302 @@
 # human-insight-from-contexts
 Youtube動画、記事、ブログ、SNSなど特定の人物に対する様々な主観・客観コンテクスト情報をもとに、対象者の深層心理まで理解したペルソナを作成する。作成したペルソナに新たなコンテクストをインプットすることで、その人の発言・記述の真意を分析し、受け手が取るべきネクストアクションを導出する
 
-## MVP foundation
+## Quick Start
 
-このリポジトリは Python 3.12+ / `uv` / pydantic v2 / Typer / pytest / ruff を前提にした CLI アプリケーションとして実装する。
+このアプリは Python CLI として動きます。基本の流れは次の通りです。
+
+1. 環境を作る
+2. 公開情報を `hifc ingest ...` で取り込む
+3. `hifc persona build` でペルソナを作る
+4. `hifc analyze` で会議メモを分析する
+5. 必要に応じて `hifc bench` で過去検証を行う
+
+### 1. 環境セットアップ
+
+推奨は `uv` です。
 
 ```bash
 uv sync --extra dev
 uv run hifc --help
-uv run pytest
-uv run ruff check .
 ```
 
-`uv` が未導入の環境では、Python 3.12+ の仮想環境に `.[dev]` をインストールして実行できる。
+`uv` がない場合は Python 3.12+ の仮想環境を使います。
 
 ```bash
+python3 -m venv .venv
+. .venv/bin/activate
 python -m pip install -e ".[dev]"
 hifc --help
+```
+
+動作確認:
+
+```bash
+hifc doctor
+hifc --version
+hifc ingest --help
+hifc persona --help
+hifc analyze --help
+hifc bench --help
+```
+
+開発・検証用:
+
+```bash
 pytest
 ruff check .
+```
+
+`uv` を使う場合は `uv run pytest`、`uv run ruff check .` でも実行できます。
+
+### 2. LLM CLI の準備
+
+MVP の LLM 実行は API 直叩きではなくローカル CLI 経由です。既定は Claude Code です。
+
+```bash
+claude --version
+```
+
+ログインが必要な場合は Claude Code のセッションを開き、プロンプト上で `/login` を実行してください。
+
+Codex CLI を使う場合:
+
+```bash
+export HIFC_LLM_BACKEND=codex
+codex exec --version
+```
+
+Claude を使う場合は通常 `HIFC_LLM_BACKEND` を設定しなくて構いません。
+
+```bash
+export HIFC_LLM_BACKEND=claude
+```
+
+### 3. 公開情報を取り込む
+
+`person_id` はファイルパスにも使われるため、英数字・ハイフン・アンダースコア中心の安全な ID を使ってください。
+
+URL:
+
+```bash
+hifc ingest url "https://example.com/article" \
+  --person naval-ravikant \
+  --type interview \
+  --perspective third_party \
+  --date 2024-01-01
+```
+
+YouTube 字幕:
+
+```bash
+hifc ingest youtube "https://www.youtube.com/watch?v=SDB2DiXofH4" \
+  --person naval-ravikant \
+  --date 2024-01-01
+```
+
+テキスト貼り付け:
+
+```bash
+hifc ingest paste \
+  --person naval-ravikant \
+  --type sns \
+  --perspective first_person \
+  --title "sample quote" \
+  --text "Build specific knowledge. Escape competition through authenticity."
+```
+
+ファイル:
+
+```bash
+hifc ingest file ./notes.md \
+  --person naval-ravikant \
+  --type blog \
+  --perspective third_party
+```
+
+CSV:
+
+```bash
+hifc ingest csv ./sources.csv --person naval-ravikant
+```
+
+CSV 列:
+
+```csv
+text,date,source_type,origin,author_perspective,title
+"quoted or summarized source text",2024-01-01,interview,https://example.com,first_person,Interview title
+```
+
+対応する `source_type`:
+
+```text
+blog, interview, news, video_transcript, sns, book, meeting_note, other
+```
+
+ペルソナ構築用の公開情報には `meeting_note` を使わないでください。`meeting_note` は `hifc analyze` の入力用で、persona build からは除外されます。
+
+### 4. ペルソナを作る
+
+```bash
+hifc persona build naval-ravikant
+```
+
+出力:
+
+```text
+data/persons/<person_id>/persona/persona-v<N>.json
+data/persons/<person_id>/persona/persona-v<N>.md
+```
+
+表示:
+
+```bash
+hifc persona show naval-ravikant
+```
+
+特定 claim の根拠確認:
+
+```bash
+hifc persona explain naval-ravikant <claim_id>
+```
+
+`claim_id` は `persona show` や JSON 出力で確認できます。
+
+### 5. 会議メモを分析する
+
+ファイル入力:
+
+```bash
+hifc analyze naval-ravikant --input ./meeting_notes.txt
+```
+
+標準入力:
+
+```bash
+cat ./meeting_notes.txt | hifc analyze naval-ravikant --input -
+```
+
+URL 入力:
+
+```bash
+hifc analyze naval-ravikant --input "https://example.com/meeting-note"
+```
+
+出力:
+
+```text
+data/persons/<person_id>/analyses/<date>-<slug>.json
+data/persons/<person_id>/analyses/<date>-<slug>.md
+```
+
+分析結果には、meeting note のセグメント、心理的解釈、推奨 next action、risk alerts、source attribution、confidence が含まれます。
+
+### 6. Benchmark を使う
+
+Benchmark は「過去のある時点までの情報だけで予測を作り、その後の公開情報で人間が妥当性を判定する」ための仕組みです。
+
+ケースファイルを作ります。
+
+```bash
+mkdir -p benchmarks/cases
+```
+
+`benchmarks/cases/naval-example.yaml`:
+
+```yaml
+case_id: naval-example
+person_id: naval-ravikant
+cutoff_date: 2024-01-01
+input_source_ids:
+  - src-example
+prediction_tasks:
+  - task_id: task-growth
+    prompt: "What kind of startup advice is this person likely to give?"
+    evaluation_window: "2024-01-01 to 2025-01-01"
+judge: human
+```
+
+実行:
+
+```bash
+hifc bench run naval-example
+```
+
+人間レビュー結果を登録:
+
+```bash
+hifc bench judge naval-example task-growth \
+  --verdict VALID \
+  --evidence-url "https://example.com/follow-up"
+```
+
+集計:
+
+```bash
+hifc bench score naval-example
+```
+
+`verdict` は `VALID`、`INVALID`、`UNVERIFIABLE` のいずれかです。
+
+## Data Layout
+
+主な生成物は `data/` と `benchmarks/` に保存されます。
+
+```text
+data/
+  persons/<person_id>/
+    sources/<source_id>.json
+    evidence/evidence.jsonl
+    evidence/extraction_state.json
+    persona/persona-v<N>.json
+    persona/persona-v<N>.md
+    analyses/<date>-<slug>.json
+    analyses/<date>-<slug>.md
+
+benchmarks/
+  cases/<case_id>.yaml
+  predictions/<case_id>.jsonl
+  results/results.jsonl
+```
+
+`data/persons/naval-ravikant/` には実地検証済みのサンプル persona が含まれています。最初に触る場合は、これを使って `hifc persona show naval-ravikant` と `hifc analyze naval-ravikant --input ...` から試すのが早いです。
+
+## Troubleshooting
+
+### `uv: command not found`
+
+`uv` が未導入です。`uv` を入れるか、仮想環境方式を使ってください。
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ".[dev]"
+```
+
+### Claude CLI の login / credits エラー
+
+Claude Code のセッションを開き、プロンプト上で `/login` を実行してください。利用 credit や subscription の問題がある場合、実 LLM E2E は失敗します。テスト自体は MockBackend で実行できます。
+
+### YouTube transcript が取得できない
+
+動画に字幕がない、字幕が公開されていない、または YouTube 側の仕様変更が原因です。CLI は fallback として、字幕を手動コピーして `hifc ingest paste --type video_transcript ...` で入れる方法を表示します。
+
+### URL ingest が拒否される
+
+SSRF 防止のため、localhost、private IP、link-local、reserved、CGNAT、NAT64、IPv4 embedded IPv6、proxy 経由などは拒否します。公開 Web ページの URL を使ってください。
+
+### 同じテキストを再取り込みしたら何も変わらない
+
+同一 raw text は同じ `source_id` になります。metadata も同一なら安全な no-op になり、`retrieved_at` も更新しません。metadata が異なる場合は上書きせず conflict として拒否します。
+
+## Development Notes
+
+このリポジトリは Python 3.12+ / `uv` / pydantic v2 / Typer / pytest / ruff を前提にした CLI アプリケーションとして実装しています。
+
+```bash
+uv sync --extra dev
+uv run pytest
+uv run ruff check .
 ```
 
 ## Local LLM CLI assumptions
