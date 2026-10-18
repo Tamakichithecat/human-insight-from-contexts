@@ -120,6 +120,23 @@ CSV:
 hifc ingest csv ./sources.csv --person naval-ravikant
 ```
 
+フォルダ一括取り込み:
+
+```bash
+# 既定では data/persons/naval-ravikant/raw/ を再帰的に走査
+hifc ingest folder --person naval-ravikant
+
+# 任意のユーザー管理フォルダを指定
+hifc ingest folder ./research/naval --person naval-ravikant
+
+# 差分だけ確認し、sourceやmanifestを書き換えない
+hifc ingest folder ./research/naval --person naval-ravikant --dry-run
+```
+
+`raw/` はユーザーが `.txt`、`.md`、`.pdf` を置く入力領域です。サブフォルダも再帰的に走査し、結果と差分は入力フォルダ直下の `.folder_manifest.json` に記録します。新規・変更ファイルだけを取り込み、削除済みファイルはmanifest上で論理削除します。
+
+`data/persons/<person_id>/sources/` は正規化済み `SourceDocument` JSONを保存するシステム専有領域です。生ファイルを置いたり、`hifc ingest folder` の対象として直接指定したりしないでください。誤指定した場合、コマンドは書き込み前に拒否します。
+
 CSV 列:
 
 ```csv
@@ -245,6 +262,7 @@ hifc bench score naval-example
 ```text
 data/
   persons/<person_id>/
+    raw/                         # user-owned folder ingest input + manifest
     sources/<source_id>.json
     evidence/evidence.jsonl
     evidence/extraction_state.json

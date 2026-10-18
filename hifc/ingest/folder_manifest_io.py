@@ -42,10 +42,10 @@ def compute_diff(
         for entry in previous.entries
         if entry.status == "active" and entry.content_hash is not None
     } if previous else {}
-    previous_active_paths = {
+    previous_deletion_candidate_paths = {
         entry.relative_path
         for entry in previous.entries
-        if entry.status == "active"
+        if entry.status == "active" or (entry.status == "error" and entry.source_id is not None)
     } if previous else set()
 
     entries: list[FolderDiffEntry] = []
@@ -88,7 +88,7 @@ def compute_diff(
         )
 
     current_or_error_paths = set(current_files) | set(read_errors)
-    for relative_path in sorted(previous_active_paths - current_or_error_paths):
+    for relative_path in sorted(previous_deletion_candidate_paths - current_or_error_paths):
         previous_entry = previous_hash_by_path.get(relative_path)
         entries.append(
             FolderDiffEntry(

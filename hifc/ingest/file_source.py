@@ -68,8 +68,15 @@ def build_source_from_file(
 
 
 def extract_pdf_text(path: Path | str) -> str:
-    with pdfplumber.open(path) as pdf:
-        pages = [page.extract_text() or "" for page in pdf.pages]
+    try:
+        with pdfplumber.open(path) as pdf:
+            pages = [page.extract_text() or "" for page in pdf.pages]
+    except Exception as exc:
+        # pdfplumber/pdfminer raise their own exception hierarchy (not IngestError)
+        # for malformed PDFs, e.g. PdfminerException("No /Root object!"). Wrap it so
+        # callers (folder batch ingest in particular) can treat any bad-PDF failure
+        # uniformly as a recoverable per-file IngestError instead of an unhandled crash.
+        raise IngestError(f"Could not parse PDF {path}: {exc}") from exc
     text = "\n\n".join(page.strip() for page in pages if page.strip())
     if not text:
         raise IngestError(f"No extractable text found in PDF: {path}")

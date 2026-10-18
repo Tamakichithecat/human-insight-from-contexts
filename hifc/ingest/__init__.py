@@ -8,6 +8,7 @@ from hifc.ingest.detect import (
 )
 from hifc.ingest.errors import FolderIngestError, IngestError, YoutubeTranscriptUnavailable
 from hifc.ingest.file_source import build_source_from_file, build_source_from_paste
+from hifc.ingest.folder import FailedFile, FolderIngestResult, ProcessedFile, run_folder_ingest
 from hifc.ingest.folder_manifest_io import (
     compute_diff,
     read_folder_manifest,
@@ -20,8 +21,11 @@ from hifc.ingest.youtube_source import build_source_from_youtube, extract_video_
 
 __all__ = [
     "AUTHOR_PERSPECTIVE_DEFAULT",
+    "FailedFile",
     "FolderIngestError",
+    "FolderIngestResult",
     "IngestError",
+    "ProcessedFile",
     "SourceMetadataConflictError",
     "UnsafeUrlError",
     "YoutubeTranscriptUnavailable",
@@ -39,6 +43,7 @@ __all__ = [
     "locate_quote",
     "read_folder_manifest",
     "reject_system_sources_folder",
+    "run_folder_ingest",
     "source_id_from_text",
     "split_into_chunks",
     "write_source_safely",
