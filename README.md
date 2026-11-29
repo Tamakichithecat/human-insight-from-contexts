@@ -15,7 +15,22 @@ Youtube動画、記事、ブログ、SNSなど特定の人物に対する様々�
 
 ### 1. 環境セットアップ
 
-推奨は `uv` です。
+推奨は `uv` です。以下は macOS/Linux の bash・zsh を前提とします(Windows は本節末尾を参照)。
+
+```bash
+uv sync --extra dev
+source .venv/bin/activate
+```
+
+`activate` した後は、そのシェルで `uv run` を付けずに `hifc` を直接実行できます。
+
+```bash
+hifc --help
+```
+
+**注意:** `activate` は仮想環境を有効化したシェルだけに効きます。新しいターミナルタブやセッションを開いたときは、都度 `source .venv/bin/activate` を実行し直してください。仮想環境から抜けるときは `deactivate` を実行します。
+
+毎回 `activate` せず `uv run` で都度実行する代替手順:
 
 ```bash
 uv sync --extra dev
@@ -26,12 +41,22 @@ uv run hifc --help
 
 ```bash
 python3 -m venv .venv
-. .venv/bin/activate
+source .venv/bin/activate
 python -m pip install -e ".[dev]"
 hifc --help
 ```
 
-動作確認:
+この場合も、新しいシェルを開くたびに `source .venv/bin/activate` が必要です。
+
+Windows を使う場合、`uv sync --extra dev` の後に PowerShell で次を実行します(以降は同様に `hifc` を直接実行できます)。
+
+```powershell
+uv sync --extra dev
+.venv\Scripts\Activate.ps1
+hifc --help
+```
+
+動作確認(`activate` 済みのシェルで実行):
 
 ```bash
 hifc doctor
@@ -49,7 +74,7 @@ pytest
 ruff check .
 ```
 
-`uv` を使う場合は `uv run pytest`、`uv run ruff check .` でも実行できます。
+`activate` せず `uv run` を使う場合は `uv run pytest`、`uv run ruff check .` でも実行できます。
 
 ### 2. LLM CLI の準備
 
